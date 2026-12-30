@@ -6,7 +6,7 @@ dashboard provisioned as code, Prometheus recording rules and alerts,
 and a demo mode with synthetic traffic so anyone can run it in minutes
 with no root and no host firewall access.
 
-**Author:** Gil Silva, Cloud Security Engineer, Cybersecurity Consultant and Author
+**Author:** Gil Silva, Cloud Security Engineer, Cybersecurity Consultant
 
 ## Architecture
 
