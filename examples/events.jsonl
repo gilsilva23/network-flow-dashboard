@@ -1,0 +1,5 @@
+{"ts": "2026-12-30T15:04:05Z", "event": "flow", "action": "allowed", "protocol": "tcp", "dst_port": 443, "reason": "policy_allow", "src_ip": "203.0.113.10"}
+{"ts": "2026-12-30T15:04:06Z", "event": "flow", "action": "dropped", "protocol": "tcp", "dst_port": 23, "reason": "banned", "src_ip": "203.0.113.66"}
+{"ts": "2026-12-30T15:04:07Z", "event": "detection", "detection_type": "port_scan", "src_ip": "203.0.113.66", "detail": "18 distinct dst ports in 60s"}
+{"ts": "2026-12-30T15:04:07Z", "event": "ban", "src_ip": "203.0.113.66", "ban_ttl_seconds": 3600}
+{"ts": "2026-12-30T16:04:07Z", "event": "unban", "src_ip": "203.0.113.66", "reason": "ttl_expired"}

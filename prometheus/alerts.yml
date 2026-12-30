@@ -1,0 +1,53 @@
+groups:
+  - name: network-flows
+    rules:
+      - alert: DropRateSpike
+        expr: |
+          (
+            sum(rate(flows_dropped_total[5m]))
+            /
+            clamp_min(sum(rate(flows_allowed_total[5m])) + sum(rate(flows_dropped_total[5m])), 1)
+          ) > 0.5
+          and sum(rate(flows_dropped_total[5m])) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dropped flows exceed 50% of all flows"
+          description: "Drop ratio is {{ $value | humanizePercentage }} over 5m. Check drop reasons on the Network Flows dashboard — scan/ban surge or a policy change blocking legitimate traffic."
+
+      - alert: ScanDetectionSurge
+        expr: sum(increase(detections_total{type="port_scan"}[10m])) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Port-scan detections surging"
+          description: "{{ $value }} port-scan detections in 10m. Verify sentinel-net-blocker bans are landing (active_bans) and review source IPs in the event log."
+
+      - alert: SshBruteforceSurge
+        expr: sum(increase(detections_total{type="ssh_bruteforce"}[10m])) > 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SSH brute-force detections surging"
+          description: "{{ $value }} SSH brute-force detections in 10m. Confirm key-only SSH auth and that banned sources stay banned for the configured TTL."
+
+      - alert: FlowExporterDown
+        expr: up{job="flow-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Flow exporter is down"
+          description: "Prometheus cannot scrape flow-exporter:9109. Flow visibility is blind until it recovers; check `docker compose logs flow-exporter`."
+
+      - alert: ActiveBansHigh
+        expr: active_bans > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unusually many active bans"
+          description: "{{ $value }} source IPs are currently banned. Could be a distributed scan — or an allowlist/threshold problem banning legitimate clients."

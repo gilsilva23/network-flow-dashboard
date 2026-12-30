@@ -1,0 +1,87 @@
+# Lightweight Prometheus/Grafana stack for allowed vs. dropped flows.
+# Every published port is bound to 127.0.0.1 by default: this is a
+# local/lab dashboard, not an internet-facing service. Put it behind a
+# reverse proxy with TLS + auth before exposing it anywhere else.
+# Image versions are pinned; Dependabot proposes bumps.
+
+services:
+  flow-exporter:
+    build:
+      context: .
+      dockerfile: exporter/Dockerfile
+    image: network-flow-dashboard/flow-exporter:0.1.0
+    restart: unless-stopped
+    environment:
+      # demo = synthetic data, no root/host access. Switch to "events"
+      # (sentinel-net-blocker JSONL) or "nft" (nft -j counters file).
+      EXPORTER_MODE: ${EXPORTER_MODE:-demo}
+      EVENTS_FILE: /data/events.jsonl
+      NFT_COUNTERS_FILE: /data/nft-counters.json
+    volumes:
+      # Read-only drop point for sentinel events / nft counter exports.
+      - ./data:/data:ro
+    ports:
+      - "127.0.0.1:9109:9109"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle=false
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - flow-exporter
+      - node-exporter
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+    # Internal only: Prometheus scrapes it over the compose network.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      # No default password is committed. Compose refuses to start
+      # until GRAFANA_ADMIN_PASSWORD is set (see .env.example).
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env (see .env.example)}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

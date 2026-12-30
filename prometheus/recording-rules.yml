@@ -1,0 +1,25 @@
+groups:
+  - name: network-flows-recording
+    interval: 30s
+    rules:
+      # Pre-aggregated rates keep dashboard queries cheap and give the
+      # "top destination ports" panel a stable series to rank. Top
+      # talkers by source IP are intentionally NOT recorded: per-IP
+      # series are unbounded cardinality (see README).
+      - record: flows:allowed_rate5m
+        expr: sum(rate(flows_allowed_total[5m]))
+
+      - record: flows:dropped_rate5m
+        expr: sum(rate(flows_dropped_total[5m]))
+
+      - record: flows:dropped_by_dst_port_rate5m
+        expr: sum by (dst_port) (rate(flows_dropped_total[5m]))
+
+      - record: flows:allowed_by_dst_port_rate5m
+        expr: sum by (dst_port) (rate(flows_allowed_total[5m]))
+
+      - record: flows:drop_ratio5m
+        expr: |
+          sum(rate(flows_dropped_total[5m]))
+          /
+          clamp_min(sum(rate(flows_allowed_total[5m])) + sum(rate(flows_dropped_total[5m])), 1)
