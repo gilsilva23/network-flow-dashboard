@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install exporter dependencies
+        run: pip install -r exporter/requirements.txt
+
+      - name: Run unit tests (exporter, dashboard, compose config)
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate dashboard JSON
+        run: python scripts/validate_dashboard.py
+
+      - name: Validate Prometheus config and alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" \
+            --entrypoint promtool prom/prometheus:v3.1.0 \
+            check config /etc/prometheus/prometheus.yml
+
+      - name: Validate Docker Compose config
+        run: |
+          # Grafana refuses to start without a password; generate a
+          # throwaway one for config validation only (never committed).
+          export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          docker compose config --quiet
+          docker compose config | grep -q "127.0.0.1"
+
+      - name: Build exporter image and smoke-test demo mode
+        run: |
+          docker build -t flow-exporter:ci -f exporter/Dockerfile .
+          docker run -d --name flow-exporter-ci -p 127.0.0.1:9109:9109 flow-exporter:ci
+          for i in $(seq 1 15); do
+            curl -fsS http://127.0.0.1:9109/metrics -o /tmp/metrics.txt && break
+            sleep 2
+          done
+          grep -q "flows_allowed_total" /tmp/metrics.txt
+          grep -q "active_bans" /tmp/metrics.txt
+          docker rm -f flow-exporter-ci
