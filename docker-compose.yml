@@ -61,7 +61,7 @@ services:
       - no-new-privileges:true
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:13.4.1
     restart: unless-stopped
     environment:
       # No default password is committed. Compose refuses to start
